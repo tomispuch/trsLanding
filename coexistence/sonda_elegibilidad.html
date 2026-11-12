@@ -1,0 +1,183 @@
+<!doctype html>
+<!--
+  SONDA DE ELEGIBILIDAD DE COEXISTENCE — Centro Pelegri (R-07)
+  ============================================================
+
+  QUE ES: la pagina minima de Embedded Signup v4 necesaria para contestar UNA
+  sola pregunta — ¿Meta acepta un numero argentino para coexistence?
+
+  NO es la pagina de alta definitiva. A proposito NO tiene:
+    - intercambio del `code` por un token (el endpoint servidor),
+    - suscripcion de webhooks,
+    - sincronizacion de contactos ni de historial (D-207 §7: se rechaza),
+    - ningun llamado a la Graph API.
+
+  POR QUE alcanza con esto: Embedded Signup v4 es "phone-number-first" — el
+  numero se ingresa y se verifica al principio del flujo, y el flujo de
+  coexistence "arranca cuando el cliente ingresa un numero que ya esta en uso
+  con la app de WhatsApp Business". Un numero no elegible lo rechaza ahi mismo.
+  O sea que la respuesta a R-07 aparece ANTES de que haga falta nada de lo de
+  arriba.
+
+  COMO SE USA
+  -----------
+  1. Completar los dos valores de CONFIG (abajo) con los del panel de Meta.
+  2. Servir este archivo por HTTPS desde un dominio whitelisteado en la app
+     (Allowed domains + Valid OAuth redirect URIs). Abrirlo con file:// NO
+     funciona: el SDK de Facebook exige origen https.
+  3. Abrirlo, tocar el boton, y hacer el flujo con un CHIP DESCARTABLE que
+     tenga WhatsApp Business instalado (version 2.24.17 o superior).
+     NUNCA con el numero del centro.
+  4. Leer el veredicto en el recuadro de la pagina. Todo lo que Meta devuelve
+     queda a la vista: no hace falta abrir la consola.
+
+  QUE SE ESPERA VER
+  -----------------
+  - Numero ELEGIBLE   -> el flujo avanza al paso del codigo de verificacion y
+                         pide confirmar en la app ("Conectar a la Plataforma de
+                         negocios"). **Ahi ya esta contestado R-07: se puede.**
+                         Se puede abandonar el flujo en ese punto.
+  - Numero NO elegible -> Meta lo rechaza en el paso del numero, con un motivo.
+                         Copiar el texto literal del error.
+  - Evento de abandono -> el listener informa `current_step`, que dice en que
+                         pantalla se corto. Es el dato mas util si algo sale mal.
+
+  IMPORTANTE: completar el flujo hasta el final CONECTARIA el numero de ensayo.
+  Para contestar R-07 no hace falta llegar ahi. Si se llega igual, la baja es
+  desde la app: Ajustes > Cuenta > Plataforma de negocios > Desconectar cuenta.
+
+  Sin secretos: el App ID y el Config ID son publicos por diseño (van en el
+  cliente). El App Secret NO va aca ni en ningun archivo del repo.
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sonda de elegibilidad — coexistence</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    h1 { font-size: 1.3rem; }
+    button { font-size: 1rem; padding: .7rem 1.2rem; cursor: pointer;
+             border-radius: .4rem; border: 1px solid currentColor; background: transparent; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    #log { margin-top: 1.5rem; padding: 1rem; border: 1px solid #8884;
+           border-radius: .4rem; white-space: pre-wrap; word-break: break-word;
+           font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+    .aviso { border-left: 3px solid #FA133A; padding-left: .8rem; }
+  </style>
+</head>
+<body>
+
+<h1>Sonda de elegibilidad de coexistence</h1>
+
+<p class="aviso">
+  Usar <strong>solo con un chip descartable</strong> que tenga WhatsApp Business
+  instalado. Nunca con el numero del centro.
+</p>
+
+<p>
+  Alcanza con llegar al paso del codigo de verificacion: si el flujo acepta el
+  numero, <strong>Argentina esta habilitada</strong> y se puede abandonar ahi.
+</p>
+
+<button id="lanzar" disabled>Cargando el SDK…</button>
+
+<div id="log">Esperando…</div>
+
+<script>
+  // ─── CONFIG — completar con los valores del panel de Meta ────────────────
+  // APP_ID:    Panel de la app > Configuracion > Basica > "Identificador de la aplicacion"
+  // CONFIG_ID: Panel de la app > Inicio de sesion de Facebook para empresas >
+  //            Configuraciones > el id de la configuracion creada
+  // Los dos son publicos por diseño. El App Secret NO va aca.
+  // App ID de `Agente WPP -- Centro Pelegri`, confirmado por Tomas el 12/11.
+  // NO es una credencial: viaja al navegador en cada carga, es publico por
+  // diseño. El App Secret, que si lo es, no entra en este archivo (vive en el
+  // .env del stack de n8n, D-43).
+  var APP_ID    = "957518370339320";
+  // Config ID de la configuracion de Facebook Login for Business creada el
+  // 12/11 con token de usuario DEL SISTEMA. Tambien publico por diseño.
+  var CONFIG_ID = "1142111654986467";
+
+  // Version de la Graph API para el SDK. v27.0 es la que recomienda la
+  // documentacion de Embedded Signup v4.
+  var GRAPH_VERSION = "v27.0";
+  // ─────────────────────────────────────────────────────────────────────────
+
+  var log = document.getElementById("log");
+  var linea = function (etiqueta, dato) {
+    var hora = new Date().toLocaleTimeString("es-AR");
+    log.textContent += "\n[" + hora + "] " + etiqueta +
+      (dato === undefined ? "" : "\n" + JSON.stringify(dato, null, 2)) + "\n";
+  };
+
+  // Session logging (obligatorio para el flujo de coexistence). Meta manda los
+  // eventos por postMessage desde el iframe del flujo: aca se muestran enteros,
+  // sin filtrar, porque cualquiera de los tres contesta algo que necesitamos.
+  window.addEventListener("message", function (ev) {
+    if (ev.origin !== "https://www.facebook.com" &&
+        ev.origin !== "https://web.facebook.com") { return; }
+    var datos;
+    try { datos = JSON.parse(ev.data); } catch (e) { return; }
+    if (datos.type !== "WA_EMBEDDED_SIGNUP") { return; }
+
+    if (datos.event === "FINISH" || datos.event === "FINISH_ONLY_WABA" ||
+        datos.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING") {
+      // FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING es el evento de coexistence:
+      // si llega, el numero era elegible y quedo conectado.
+      linea("✅ TERMINO — evento: " + datos.event, datos.data);
+    } else if (datos.event === "CANCEL") {
+      // `current_step` dice en que pantalla se corto. Es el dato clave cuando
+      // un numero es rechazado.
+      linea("⚠️ ABANDONADO / RECHAZADO — mirar current_step", datos.data);
+    } else if (datos.event === "ERROR") {
+      linea("🔴 ERROR reportado por el flujo", datos.data);
+    } else {
+      linea("· evento " + datos.event, datos.data);
+    }
+  });
+
+  window.fbAsyncInit = function () {
+    FB.init({ appId: APP_ID, autoLogAppEvents: true, xfbml: false, version: GRAPH_VERSION });
+    var boton = document.getElementById("lanzar");
+    boton.disabled = false;
+    boton.textContent = "Lanzar el flujo de alta";
+    linea("SDK listo. App " + APP_ID + ", Graph " + GRAPH_VERSION + ".");
+  };
+
+  document.getElementById("lanzar").addEventListener("click", function () {
+    if (APP_ID.indexOf("PEGAR") === 0 || CONFIG_ID.indexOf("PEGAR") === 0) {
+      linea("🔴 Falta completar APP_ID y/o CONFIG_ID en el archivo.");
+      return;
+    }
+    FB.login(function (respuesta) {
+      // El `code` vive 30 segundos y se cambia por un token en el servidor.
+      // ACA NO SE CAMBIA A PROPOSITO: esta sonda solo contesta si el numero es
+      // elegible. Se muestra solo si llego, para saber que el flujo cerro bien.
+      if (respuesta && respuesta.authResponse && respuesta.authResponse.code) {
+        linea("Llego un `code` de intercambio (no se usa en la sonda).");
+      } else {
+        linea("Sin `code`: el flujo no se completo (lo esperable en la sonda).", respuesta);
+      }
+    }, {
+      config_id: CONFIG_ID,
+      response_type: "code",
+      override_default_response_type: true,
+      extras: {
+        setup: {},
+        // Esto es lo que enciende el flujo de coexistence. En v3 y v4 hay que
+        // pedirlo explicitamente; en v5 viene prendido por defecto. Si el valor
+        // no estuviera soportado, el flujo arranca como alta normal — y eso
+        // tambien es un dato (querria decir que la app no tiene la funcion).
+        featureType: "whatsapp_business_app_onboarding",
+        sessionInfoVersion: "3"
+      }
+    });
+  });
+</script>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
+
+</body>
+</html>
