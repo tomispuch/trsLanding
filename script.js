@@ -71,6 +71,53 @@ function initCarousel(el) {
 
 document.querySelectorAll('.sp-carousel').forEach(initCarousel);
 
+// Muro de logos: se desplaza solo e infinito, y se puede arrastrar a mano.
+// El track tiene 3 copias de la lista; el loop mantiene el scroll en la copia del medio.
+function initLogoMarquee(el) {
+  if (!el.querySelector('.cl-track')) return;
+
+  const CYCLE = 42;   // segundos por vuelta
+  const IDLE  = 1200; // ms de quietud antes de retomar el movimiento solo
+  const auto  = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const copy = () => el.scrollWidth / 3;
+  let pos  = copy();
+  let last = null;
+  let written = -1;
+  let until = 0;      // mientras now < until, manda el usuario
+
+  el.scrollLeft = pos;
+  written = el.scrollLeft;
+
+  const frame = (ts) => {
+    const c = copy();
+    if (last === null) last = ts;
+    const dt = Math.min((ts - last) / 1000, 0.1);
+    last = ts;
+
+    // Si el scroll cambió sin que lo movamos nosotros, lo movió el usuario: cedemos.
+    if (Math.abs(el.scrollLeft - written) > 2) {
+      pos = el.scrollLeft;
+      until = ts + IDLE;
+    }
+
+    if (auto && ts >= until && !document.hidden) {
+      pos += (c / CYCLE) * dt;
+      el.scrollLeft = pos;
+    }
+
+    // Loop infinito en ambos sentidos.
+    if (el.scrollLeft >= c * 2)       { pos = el.scrollLeft - c; el.scrollLeft = pos; }
+    else if (el.scrollLeft < c * 0.5) { pos = el.scrollLeft + c; el.scrollLeft = pos; }
+
+    written = el.scrollLeft;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+document.querySelectorAll('.cl-marquee').forEach(initLogoMarquee);
+
 document.getElementById('contactForm').addEventListener('submit', async function(e) {
   e.preventDefault();
 

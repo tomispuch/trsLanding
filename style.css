@@ -250,22 +250,23 @@ section { padding:7rem 2.5rem; }
 }
 .cl-marquee {
   position: relative;
-  overflow: hidden;
   container-type: inline-size;
+  overflow-x: auto;
+  scroll-behavior: auto;   /* el html usa smooth; acá el scroll lo movemos por JS */
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   border-top: 1px solid rgba(255,255,255,.08);
   border-bottom: 1px solid rgba(255,255,255,.08);
   padding: 3.5rem 0;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
           mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
 }
+.cl-marquee::-webkit-scrollbar { display: none; }
 .cl-track {
   display: flex;
   width: max-content;
-  animation: cl-scroll 42s linear infinite;
-}
-@keyframes cl-scroll {
-  from { transform: translate3d(0,0,0); }
-  to   { transform: translate3d(-50%,0,0); }
 }
 
 .cl-cell {
@@ -295,11 +296,6 @@ section { padding:7rem 2.5rem; }
   transition: color .4s ease;
 }
 .cl-cell:hover .cl-name { color: #fff; }
-
-@media (prefers-reduced-motion: reduce) {
-  .cl-track { animation: none; }
-  .cl-marquee { overflow-x: auto; }
-}
 
 /* ===== SOCIAL PROOF ===== */
 .social-proof {
@@ -904,10 +900,14 @@ footer {
   .hero-ctas { flex-direction:row; }
 
   .clients { padding:6rem 1.5rem; }
-  .cl-marquee { padding:2.5rem 0; }
-  .cl-cell { flex-basis:50cqw; padding:0 .85rem; gap:1rem; }
-  .cl-plate { height:130px; padding:1rem 1.25rem; }
-  .cl-plate img { max-height:95px; }
+  .cl-marquee {
+    padding:2.5rem 0;
+    -webkit-mask-image:none;
+            mask-image:none;
+  }
+  .cl-cell { flex-basis:50cqw; padding:0 .6rem; gap:1rem; }
+  .cl-plate { height:120px; padding:.9rem 1.1rem; }
+  .cl-plate img { max-height:85px; }
 
   .social-proof { padding:6rem 1.5rem; }
   .sp-intro { margin-bottom:4rem; }
@@ -931,7 +931,8 @@ footer {
 
 @media (max-width:600px) {
   section { padding:5rem 1.25rem; }
-  .cl-cell { flex-basis:78cqw; }
+  .cl-plate { height:105px; }
+  .cl-plate img { max-height:72px; }
   .hero { padding:7rem 1.25rem 4.5rem; }
   .nav { padding:1.4rem 1.25rem; }
   .nav.scrolled { padding:.9rem 1.25rem; }
