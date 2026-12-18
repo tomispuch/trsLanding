@@ -242,6 +242,23 @@ section { padding:7rem 2.5rem; }
   50% { opacity:1; transform:scaleY(.7) translateY(-4px); }
 }
 
+/* ===== PARTNERS ===== */
+.partners { border-top: 1px solid var(--border); }
+.pt-grid {
+  display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr);
+  gap: 5rem; align-items: center;
+}
+.pt-plate {
+  background: #fff; border-radius: 4px; padding: 2.5rem;
+  box-shadow: 0 20px 45px rgba(0,0,0,.45);
+}
+.pt-plate img { width: 100%; }
+.partners .sp-hl { font-size: clamp(2.5rem,5vw,4.5rem); }
+.pt-desc {
+  font-size: 1.05rem; line-height: 1.7;
+  color: rgba(255,255,255,.6); max-width: 560px;
+}
+
 /* ===== CLIENTES (muro de logos) ===== */
 .clients {
   background: var(--black);
@@ -900,6 +917,9 @@ footer {
   .hero-ctas { flex-direction:row; }
 
   .clients { padding:6rem 1.5rem; }
+  .partners { padding:5rem 1.5rem; }
+  .pt-grid { grid-template-columns:1fr; gap:2.5rem; }
+  .pt-plate { max-width:420px; }
   .cl-marquee {
     padding:2.5rem 0;
     -webkit-mask-image:none;
