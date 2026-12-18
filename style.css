@@ -248,11 +248,8 @@ section { padding:7rem 2.5rem; }
   display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr);
   gap: 5rem; align-items: center;
 }
-.pt-plate {
-  background: #fff; border-radius: 4px; padding: 2.5rem;
-  box-shadow: 0 20px 45px rgba(0,0,0,.45);
-}
-.pt-plate img { width: 100%; }
+.pt-logo { display: flex; justify-content: center; }
+.pt-logo img { width: 100%; max-width: 440px; }
 .partners .sp-hl { font-size: clamp(2.5rem,5vw,4.5rem); }
 .pt-desc {
   font-size: 1.05rem; line-height: 1.7;
@@ -919,7 +916,8 @@ footer {
   .clients { padding:6rem 1.5rem; }
   .partners { padding:5rem 1.5rem; }
   .pt-grid { grid-template-columns:1fr; gap:2.5rem; }
-  .pt-plate { max-width:420px; }
+  .pt-logo { justify-content:flex-start; }
+  .pt-logo img { max-width:320px; }
   .cl-marquee {
     padding:2.5rem 0;
     -webkit-mask-image:none;
